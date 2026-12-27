@@ -190,12 +190,21 @@ if (typeof self !== 'undefined' && typeof document === 'undefined') {
 }
 
 const formatCount = n => n.toLocaleString('en-US')
-export function warnings(data) {
+export function warnings(data, kind = 'all') {
   const { before, after, stats } = data
   const list = []
   if (before.end >= after.start) list.push('Windows overlap or appear reversed. Check the file order.')
   if (stats.invalid) list.push(formatCount(stats.invalid) + ' lines could not be parsed. Verify coverage before sharing.')
   if (Math.min(before.hits, after.hits) < 100) list.push('Small sample. Check individual counts before drawing conclusions.')
+  const durations = [before, after].map(w => w.end - w.start + 1000)
+  const hits = [before.hits, after.hits]
+  if (Math.max(...durations) > 2 * Math.min(...durations))
+    list.push('Observed time spans differ by more than 2×. Verify that the log extracts cover comparable periods.')
+  if (Math.max(...hits) > 2 * Math.min(...hits))
+    list.push('Request counts differ by more than 2×. Check traffic mix and log coverage.')
+  if (rate(after, kind) <= rate(before, kind) &&
+      data.routes.some(r => r.before.hits && r.after.hits && rate(r.after, kind) > rate(r.before, kind)))
+    list.push('The overall rate did not rise, but individual routes worsened. Review route findings.')
   if (stats.skipBots && stats.unknown) list.push('No user agent for ' + formatCount(stats.unknown) + ' requests. These stay in the comparison.')
   return list.join(' ')
 }

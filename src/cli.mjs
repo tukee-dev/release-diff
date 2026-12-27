@@ -9,7 +9,7 @@ import { handout } from './report.mjs'
 const { compare, errors, ranked, rate, sample } = engine
 
 const usage = [
-  'Release Diff · Tukee',
+  'Release Diff · Compare production HTTP behavior before and after deployment · Tukee',
   'node release-diff.mjs before.log.gz after.log',
   'node release-diff.mjs access.log --split 2026-10-08T14:00:00Z',
   'node release-diff.mjs - --split 2026-10-08T14:00:00Z < access.log',
@@ -21,6 +21,9 @@ const usage = [
 ].join('\n')
 const asDate = t => new Date(t).toISOString()
 const pct = n => n === null ? '—' : (n * 100).toFixed(3) + '%'
+const evidence = f => [pct(f.beforeRate) + ' (' + f.beforeErrors + '/' + f.beforeRequests + ')',
+  pct(f.afterRate) + ' (' + f.afterErrors + '/' + f.afterRequests + ')'].join(' → ')
+const scopeNote = 'Observed HTTP changes are not proof that the deployment caused them.'
 
 async function readInput(path) {
   if (path !== '-') return openAsBlob(path)
@@ -44,7 +47,8 @@ function markdown(report) {
       ' | ' + w.http404 + ' | ' + w.http5xx + ' | ' + pct(w.errorRate) + ' |'),
     '', 'Change ' + report.changePp.toFixed(3) + ' pp' + (gate ? ' · ' + gate.result + ' at +' + gate.thresholdPp + ' pp' : ''),
     '', report.coverage, report.warning, '',
-    ...findings.slice(0, 8).map(f => '- ' + f.route + ' · ' + f.finding + ' · ' + pct(f.beforeRate) + ' → ' + pct(f.afterRate)),
+    ...findings.slice(0, 8).map(f => '- ' + f.route + ' · ' + f.finding + ' · ' + evidence(f)),
+    '', scopeNote,
   ]
   return lines.join('\n')
 }
@@ -87,7 +91,7 @@ export async function run(args) {
   if (threshold !== undefined) {
     const tooManySkipped = stats.invalid * 100 > +(skipped ?? 0) * stats.lines
     if (overlap || tooManySkipped || Math.min(before.hits, after.hits) < 100)
-      throw Error('Inconclusive threshold check. ' + engine.warnings(data) +
+      throw Error('Inconclusive threshold check. ' + engine.warnings(data, kind) +
         (tooManySkipped ? ' Use --max-skipped-pct to accept a small share, such as scanner noise.' : ''))
     // Compare integer products to avoid rounding a value at the threshold.
     const delta = BigInt(errors(after, kind)) * BigInt(before.hits) - BigInt(errors(before, kind)) * BigInt(after.hits)
@@ -95,7 +99,7 @@ export async function run(args) {
     gate = { thresholdPp: +threshold, result: delta * 100000000n >= limit ? 'fail' : 'pass' }
   }
   const code = gate?.result === 'fail' ? 1 : 0
-  if (values.html) return { code, text: handout(data, engine, { demo: values.demo, paths: values.paths, kind }).html }
+  if (values.html) return { code, text: handout(data, engine, { demo: values.demo, paths: values.paths, kind, gate }).html }
   const window = w => ({ start: asDate(w.start), end: asDate(w.end), requests: w.hits, http404: w.missing,
     http5xx: w.server, errorRate: rate(w, kind) })
   const findings = ranked(routes, kind).map((r, i) => ({
@@ -104,7 +108,7 @@ export async function run(args) {
     afterRequests: r.after.hits, afterErrors: errors(r.after, kind), afterRate: rate(r.after, kind),
   }))
   const report = { schema: 'release-diff/1', demo: !!values.demo, metric: values.metric, before: window(before),
-    after: window(after), changePp, gate, overlap, stats, coverage: engine.coverage(data), warning: engine.warnings(data), findings }
+    after: window(after), changePp, gate, overlap, stats, coverage: engine.coverage(data), warning: engine.warnings(data, kind), findings }
   if (values.json) return { code, text: JSON.stringify(report, null, 2) }
   if (values.markdown) return { code, text: markdown(report) }
   const line = w => w.start + ' to ' + w.end + '  ' + w.requests + ' requests, ' + w.http404 + ' HTTP 404, ' +
@@ -113,7 +117,8 @@ export async function run(args) {
     'After   ' + line(report.after), values.metric + ' change ' + changePp.toFixed(3) + ' pp' +
     (gate ? ' · threshold ' + gate.thresholdPp + ' pp · ' + gate.result : ''), report.coverage, report.warning,
     'Affected routes ' + findings.length + ' (first 10)',
-    ...findings.slice(0, 10).map(f => [f.route, f.finding, pct(f.beforeRate) + ' → ' + pct(f.afterRate)].join('  ·  '))
+    ...findings.slice(0, 10).map(f => [f.route, f.finding, evidence(f)].join('  ·  ')),
+    scopeNote
   ].filter(Boolean).join('\n') }
 }
 export async function summary(args) { return (await run(args)).text }

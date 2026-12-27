@@ -189,3 +189,38 @@ test('C1 controls and direction marks are replaced in paths', () => {
   const line = '192.0.2.1 - - [08/Oct/2026:13:00:00 +0000] "GET /a\u009b31m\u200e\u061c HTTP/1.1" 404 1'
   assert.equal(parseLine(line).path, '/a\ufffd31m\ufffd\ufffd')
 })
+
+test('aggregate improvement can hide a regression on an individual route', () => {
+  const prior = (log(200, '/checkout', '13:59:00 +0000') + '\n').repeat(10) +
+    (log(502, '/other', '13:59:00 +0000') + '\n').repeat(90)
+  const later = (log(502, '/checkout') + '\n').repeat(10) +
+    (log(200, '/other') + '\n').repeat(90)
+  for (const mode of ['--json', '--markdown', '--html']) {
+    const res = pipe(prior + later, '--metric', '5xx', '--fail-on-pp', '.5', mode)
+    assert.equal(res.status, 0, res.stderr)
+    assert.match(res.stdout, /overall rate did not rise, but individual routes worsened/)
+    assert.doesNotMatch(res.stdout, /\/checkout|\/other/)
+    if (mode === '--html') assert.match(res.stdout, /Aggregate release threshold: <b>PASS<\/b>/)
+    if (mode === '--markdown') assert.match(res.stdout, /0\.000% \(0\/10\) → 100\.000% \(10\/10\)/)
+    if (mode === '--json') assert.equal(JSON.parse(res.stdout).gate.result, 'pass')
+  }
+  const otherMetric = pipe(prior + later, '--metric', '404', '--json')
+  assert.doesNotMatch(otherMetric.stdout, /individual routes worsened/)
+})
+
+test('different observed time spans and traffic counts prompt review but do not invalidate a check', () => {
+  const prior = log(200, '/a', '13:00:00 +0000') + '\n' +
+    (log(200, '/a', '13:59:59 +0000') + '\n').repeat(99)
+  const later = (log(200, '/a') + '\n').repeat(300)
+  const res = pipe(prior + later, '--fail-on-pp', '.5')
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /Observed time spans differ by more than 2×/)
+  assert.match(res.stdout, /Request counts differ by more than 2×/)
+  assert.match(res.stdout, /Observed HTTP changes are not proof/)
+})
+
+test('a failing aggregate threshold is included in the exported HTML', () => {
+  const res = pipe(before + after, '--metric', '5xx', '--fail-on-pp', '.5', '--html')
+  assert.equal(res.status, 1, res.stderr)
+  assert.match(res.stdout, /Aggregate release threshold: <b>FAIL<\/b> at \+0.5 pp/)
+})
