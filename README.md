@@ -1,8 +1,13 @@
 # Release Diff
 
-Which routes started failing after the deploy? Release Diff compares two windows of Nginx or
-Apache access logs, ranks the routes behind new 404s and 5xx errors, and writes a short report
-you can hand to a client.
+**Compare production HTTP behavior before and after a deployment.**
+
+Git diff shows what changed in your source code. Release Diff shows where HTTP errors appeared
+or worsened after a deployment. It compares two windows of Nginx or Apache access logs, ranks
+affected routes and produces a short report you can hand to a client.
+
+No repository access, source code, account, agent or AI service required. It is an on-demand
+release check, not a monitoring platform or root-cause detector.
 
 **[Try the demo](https://tukee.dev/tools/release-diff)** · [Sample report](https://tukee.dev/tools/release-diff/report) · [Guide and limits](GUIDE.md)
 
@@ -36,6 +41,8 @@ Check it rather than trust it:
 - Reports replace paths with route numbers. `--paths` includes them. Query strings are always removed.
 
 Counts, methods and time windows remain in reports. Treat them as business data.
+Use `--paths` to see actual routes in a local report; omit it when sharing unless you have
+reviewed the paths for sensitive information.
 
 ## Use it in CI
 
@@ -54,7 +61,9 @@ from 0.2% to 0.7%.
 
 With a threshold, overlapping windows, too many unparsed lines or fewer than 100 requests in a
 window give exit 2. Public servers log malformed requests from scanners, so `--max-skipped-pct 1`
-accepts up to 1% of unparsed lines. The default is 0. Reports always show how many were skipped. GitHub Actions, on a private runner that
+accepts up to 1% of unparsed lines. The default is 0. Reports always show how many were skipped.
+The threshold checks the overall rate only. A passing threshold can coexist with a regression
+on an individual route; always review route findings. GitHub Actions, on a private runner that
 already has the log extracts:
 
 ```yaml
@@ -70,15 +79,21 @@ already has the log extracts:
 
 - Common or Combined log format, one host per file, up to 64 MiB uncompressed. Lines that start with a virtual host name are not supported yet.
 - Compare windows of similar length and traffic. A CDN can hide requests from origin logs.
+  Reports warn if observed time spans or request counts differ by more than 2×. This is a
+  review prompt, not proof of unreliable data or a CI gate.
 - A higher error rate does not prove the deploy caused it, and requests are not lost orders.
 
 The [guide](GUIDE.md) covers the method and assumptions in full.
 
 ## Need help with a release?
 
-[Tukee](https://tukee.dev) is a web and mobile development studio. We can review a release with you, wire
-this check into your pipeline or fix what it finds. [Tell us about it](https://tukee.dev/contact?tool=release-diff).
-Your logs stay on your machine.
+[Tukee](https://tukee.dev) can help investigate regressions, integrate this check into your
+deployment pipeline, or set up continuous dashboards and alerts using your existing monitoring.
+Start with a description or a reviewed, sanitized report — no raw logs or source code needed
+for the initial conversation. If an investigation needs access, agree on the scope and use
+read-only, least-privilege access where possible.
+
+[Tell us about your release](https://tukee.dev/contact?tool=release-diff).
 
 ## License
 

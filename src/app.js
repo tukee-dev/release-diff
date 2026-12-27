@@ -250,8 +250,8 @@ async function start() {
     addRow($('counts'), [label[kind] + ' errors', integer(errors(before, kind)), integer(errors(after, kind))])
     $('bounds').replaceChildren(node('div', span(before)), node('div', span(after) + ' UTC'))
     $('coverage').textContent = coverage(data)
-    $('warnings').textContent = warnings(data)
-    $('warnings').hidden = !warnings(data)
+    $('warnings').textContent = warnings(data, kind)
+    $('warnings').hidden = !warnings(data, kind)
     filter()
   })
 
@@ -382,9 +382,10 @@ async function start() {
   const caution = 'These are HTTP requests. They cannot establish lost orders or prove that a deployment caused a change.'
   $('copy').onclick = async () => {
     const generation = ++copyGeneration
-    const summary = [byline(), title(), headline(), ...intervals(), coverage(data), warnings(data),
+    const summary = [byline(), title(), headline(), ...intervals(), coverage(data), warnings(data, kind),
       ...routes.slice(0, 3).map((r, i) => routeName(r, i) + ' · ' + r.finding + ' · ' +
-        percent(rate(r.before, kind)) + ' → ' + percent(rate(r.after, kind)) + ' · ' + errors(r.after, kind) + (errors(r.after, kind) === 1 ? ' later error' : ' later errors')),
+        percent(rate(r.before, kind)) + ' (' + errors(r.before, kind) + '/' + r.before.hits + ') → ' +
+        percent(rate(r.after, kind)) + ' (' + errors(r.after, kind) + '/' + r.after.hits + ')'),
       caution].filter(Boolean).join('\n')
     try {
       await navigator.clipboard.writeText(summary)

@@ -1,6 +1,6 @@
 # Release Diff
 
-A release check for an agency handing a store back to its owner. A healthy homepage
+An on-demand check of production HTTP behavior, rather than a source-code diff. A healthy homepage
 can coexist with an error on a particular checkout endpoint or a broken asset path.
 The comparison highlights where to investigate and leaves a short report for the client.
 
@@ -28,6 +28,8 @@ open an individual route to copy an issue including the path.
    want to disconnect first. The downloaded app starts with example data.
 3. Check skipped lines, the time windows and the bot filter. For small samples
    inspect counts first. Click the coverage line for data-quality details.
+   Warnings for more than a 2× difference in observed spans or request counts are
+   prompts to review the extracts, not evidence that the comparison is invalid.
 4. Review the first increase with engineering. Check application logs, links or
    asset paths as appropriate. Confirm the issue in staging. Re-run after the
    change on comparable windows. Only report an improvement if traffic returned.
@@ -60,6 +62,9 @@ points. A threshold requires 100 or more requests per window, chronological
 windows and no skipped invalid lines. Add --max-skipped-pct 1 to accept up to 1%
 of unparsed lines, such as scanner noise. Use --markdown for a CI summary. Define an appropriate review threshold
 for each site before using this as an automated release decision.
+The threshold evaluates the aggregate rate, not every route. A passed threshold
+can coexist with worsening individual routes. The text, Markdown and HTML
+reports distinguish aggregate threshold results from route evidence.
 
 ## Assumptions and limits
 

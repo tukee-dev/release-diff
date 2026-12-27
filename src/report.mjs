@@ -45,7 +45,7 @@ const css = `
 }`
 
 export function handout(data, engine, { demo = false, paths = false, kind = 'all', title = 'Release comparison',
-  author = '', note = '' } = {}) {
+  author = '', note = '', gate = null } = {}) {
   const { ranked, errors, rate, advice, coverage, warnings } = engine
   const { before, after } = data
   const rows = ranked(data.routes, kind)
@@ -67,7 +67,8 @@ export function handout(data, engine, { demo = false, paths = false, kind = 'all
       <path d="M0 80H728M363 0V80" stroke="#aab4bd" stroke-dasharray="3 2"/>${chart}
     </svg>
     <p class="small">24 intervals per window · peak ${percent(peak)} · ${escape(coverage(data))}</p>
-    ${warnings(data) ? `<p class="up">${escape(warnings(data))}</p>` : ''}
+    ${warnings(data, kind) ? `<p class="up">${escape(warnings(data, kind))}</p>` : ''}
+    ${gate ? `<p>Aggregate release threshold: <b>${escape(gate.result.toUpperCase())}</b> at +${escape(gate.thresholdPp)} pp. A passing threshold does not rule out route-level regressions.</p>` : ''}
     <h2>Affected routes · ${Math.min(8, rows.length)} of ${num(rows.length)}</h2>
     <table><thead><tr><th>Route</th><th>Before</th><th>After</th><th>Errors after</th><th>Finding</th></tr></thead>
     <tbody>${rows.slice(0,8).map((r,i) => `<tr><td>${escape(r.method)} ${paths ? escape(r.path) : 'Route ' + (i+1)}</td>
