@@ -1,0 +1,164 @@
+---
+import styles from "../../tools/release-diff/styles.css?raw";
+import engine from "../../tools/release-diff/engine.mjs?raw";
+import renderer from "../../tools/release-diff/report.mjs?raw";
+import app from "../../tools/release-diff/app.js?raw";
+import { CONTACT, SITE_URL } from "../../i18n/config";
+---
+<!doctype html>
+<html lang="en">
+<!-- Release Diff · MIT License · Copyright (c) 2026 Viacheslav Nikolaev · https://github.com/tukee-dev/release-diff -->
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="description" content="Compare Nginx or Apache access logs before and after a release. Find new 404 and 5xx errors and export a client report. Runs locally, even offline." />
+  <link rel="canonical" href={SITE_URL + "/tools/release-diff"} />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314131a'/%3E%3Cpath d='M8 24V15M16 24V6M24 24V11' stroke='%2334c497' stroke-width='4'/%3E%3C/svg%3E" />
+  <title>Release Diff · Compare access logs locally · Tukee</title>
+  <style is:inline set:html={styles}></style>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 4.2 1.8c-1 .9-1.7.9-1.7 2.3m0 3h.01"/></symbol>
+    <symbol id="go" viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="split" viewBox="0 0 24 24"><path d="M3 12h4a4 4 0 0 0 4-4v0a3 3 0 0 1 3-3h6m-4-4 4 4-4 4M7 12a4 4 0 0 1 4 4 3 3 0 0 0 3 3h6m-4-4 4 4-4 4"/></symbol>
+  </svg>
+  <div id="screen">
+    <header>
+      <nav class="wrap">
+        <a class="wordmark" href="/tools" aria-label="Tukee Tools">
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28h30v7H25v27h-7V35H6z" fill="#14131a"/><path d="M37 13h13v13h-4.5v-8.5H37zM48 2h13v13h-4.5v-8.5H48z" fill="#13b184"/></svg>tukee
+        </a>
+        <a class="crumb" href="/tools">Tukee Tools</a>
+        <button class="link" id="guide"><svg class="ic"><use href="#help"/></svg>How it works</button>
+        <button class="link" id="offline" title="Save a clean offline copy without your logs"><svg class="ic"><use href="#download"/></svg>Save offline</button>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <div class="title"><h1>Release Diff</h1><span id="mode" class="pill">Demo data</span></div>
+          <p>Find routes returning more 404s and 5xx errors after a deployment.</p>
+        </div>
+        <div class="actions">
+          <button id="export" disabled><svg class="ic"><use href="#doc"/></svg>Export report</button>
+          <button id="open" class="primary"><svg class="ic"><use href="#upload"/></svg>Import logs</button>
+        </div>
+      </div>
+      <noscript>Enable JavaScript to run this comparison in your browser.</noscript>
+      <p id="status" role="status">Preparing sample logs…</p>
+      <div id="results" hidden>
+        <section class="summary panel" aria-label="Release comparison">
+          <div class="analysis">
+            <div class="head">
+              <h2>Error rate</h2>
+              <div id="metric" class="switch" role="group" aria-label="Error type for the entire comparison">
+                <button data-kind="all" aria-pressed="true">All errors</button>
+                <button data-kind="missing" aria-pressed="false">404</button>
+                <button data-kind="server" aria-pressed="false">5xx</button>
+              </div>
+            </div>
+            <div class="numbers"><strong id="rateA"></strong><span>→</span><strong id="rateB"></strong><b id="delta"></b></div>
+            <div class="chart">
+              <div class="scale" id="ticks" aria-hidden="true"></div>
+              <div id="plot" role="img"></div>
+              <div class="marker"><span id="marker">Deploy</span></div>
+              <div id="tip" hidden></div>
+            </div>
+            <div id="axis" class="axis"></div>
+          </div>
+          <div class="totals">
+            <h2>Traffic breakdown</h2>
+            <table aria-label="Request counts for both windows">
+              <thead><tr><th>Metric</th><th><i class="dot before"></i>Before</th><th><i class="dot after"></i>After</th></tr></thead>
+              <tbody id="counts"></tbody>
+            </table>
+            <div class="bounds" id="bounds"></div>
+          </div>
+        </section>
+        <div class="footnote">
+          <span><svg class="ic"><use href="#lock"/></svg>Runs locally · No uploads</span>
+          <button id="coverage" class="text-btn"></button>
+          <button id="reset" class="text-btn" hidden>Clear logs &amp; load demo</button>
+        </div>
+        <div id="warnings" role="status" hidden></div>
+        <section class="panel routes" aria-label="Routes with errors">
+          <div class="toolbar">
+            <h2>Routes <span id="route-count"></span></h2>
+            <div class="filters">
+              <label class="search"><svg class="ic"><use href="#search"/></svg><input id="query" type="search" aria-label="Search method or path" placeholder="Search routes" autocomplete="off" spellcheck="false" /></label>
+              <select id="filter" aria-label="Change in error rate">
+                <option value="all">All changes</option>
+                <option value="worse">Regressions</option>
+                <option value="better">Improvements</option>
+                <option value="other">One window only</option>
+                <option value="same">Unchanged</option>
+              </select>
+            </div>
+          </div>
+          <table class="grid" aria-label="Error rates by method and path">
+            <thead><tr><th>Method &amp; path</th><th>Before</th><th>After</th><th>Change</th><th>Finding</th><th aria-label="View route"></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="empty" hidden></p>
+          <div class="pages"><span id="showing" aria-live="polite"></span><button id="prev">Previous</button><button id="next">Next</button></div>
+        </section>
+        <div class="note">Ranks increases by excess errors at the later traffic volume. Rates use all requests to each route. A change alone does not establish a cause.</div>
+      </div>
+      <aside><div><h2>Need help with a release?</h2><p>Get a review of up to three affected routes and a recheck. Keep your logs on your machine.</p></div>
+        <a class="button" href="/contact?tool=release-diff">Ask for a review <svg class="ic"><use href="#go"/></svg></a>
+      </aside>
+    </main>
+    <footer class="wrap"><a href="/tools/release-diff/overview">Release Diff · Overview &amp; CLI ↗</a><a href="https://github.com/tukee-dev/release-diff">Source · MIT ↗</a><a href={"mailto:" + CONTACT.email + "?subject=Release%20Diff%20feedback"}>Send feedback ↗</a></footer>
+  </div>
+  <dialog id="importer" aria-labelledby="import-title">
+    <div class="head"><h2 id="import-title">Compare access logs</h2><button class="close" aria-label="Close import"><svg class="ic"><use href="#x"/></svg></button></div>
+    <p>Nginx or Apache, Common or Combined format. Use a single host. Plain text or gzip, up to 64 MiB uncompressed per file.</p>
+    <div id="source" class="switch" role="group" aria-label="Log selection">
+      <button data-input="pair" aria-pressed="true">Two files</button>
+      <button data-input="split" aria-pressed="false">One file</button>
+      <button data-input="paste" aria-pressed="false">Paste logs</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <div id="drops">
+        <label class="drop"><span id="labelA">Before release</span><svg class="ic"><use href="#upload"/></svg><b>Choose or drop a file</b><input type="file" id="a" /></label>
+        <label class="drop" id="second"><span>After release</span><svg class="ic"><use href="#upload"/></svg><b>Choose or drop a file</b><input type="file" id="b" /></label>
+      </div>
+      <label id="paste" hidden>Combined log text<textarea id="raw" rows="5" spellcheck="false" placeholder="Paste log lines spanning the deployment"></textarea></label>
+      <label id="time" hidden>Deployment time (UTC)<input type="datetime-local" disabled step="1" id="when" /><small>Requests at this second count toward the after window.</small></label>
+      <label class="check"><input id="bots" type="checkbox" checked />Exclude likely bots by user agent</label>
+      <p class="fine">Data stays in this tab. Paths may contain personal data. Remove sensitive entries before opening or sharing.</p>
+      <p id="message" role="status"></p>
+      <div class="actions"><button type="button" id="loadDemo">Use demo</button><button class="primary" type="submit" id="run">Compare logs</button></div>
+    </form>
+  </dialog>
+  <dialog id="info" aria-labelledby="info-title">
+    <div class="head"><h2 id="info-title"></h2><button class="close" aria-label="Close details"><svg class="ic"><use href="#x"/></svg></button></div>
+    <div id="detail"></div>
+  </dialog>
+  <dialog id="report" aria-labelledby="report-title">
+    <div class="head"><h2 id="report-title">Export report</h2><button class="close" aria-label="Close export"><svg class="ic"><use href="#x"/></svg></button></div>
+    <p id="report-scope"></p>
+    <label>Report title<input id="project" maxlength="64" autocomplete="off" placeholder="Release comparison" /></label>
+    <label>Prepared by<input id="author" maxlength="50" autocomplete="off" placeholder="Your team or agency (optional)" /></label>
+    <label>Client note<textarea id="comment" rows="2" maxlength="220" autocomplete="off" placeholder="An optional recommendation for the HTML and PDF reports"></textarea></label>
+    <label class="check"><input id="paths" type="checkbox" />Include route paths in exports</label>
+    <p class="fine" id="privacy"></p>
+    <div class="actions"><button id="csv">CSV</button><button id="copy">Copy summary</button><button id="print">Print / PDF</button><button id="html" class="primary">Save HTML</button></div>
+    <p id="copy-status" role="status"></p>
+  </dialog>
+  <article id="paper"></article>
+  <script type="text/plain" id="engine" is:inline set:html={engine}></script>
+  <script type="text/plain" id="renderer" is:inline set:html={renderer}></script>
+  <script is:inline set:html={app}></script>
+</body>
+</html>

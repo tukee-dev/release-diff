@@ -1,0 +1,17 @@
+{
+  "name": "@tukee/release-diff",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compare access logs before and after a release. Local browser app and Node CLI.",
+  "license": "MIT",
+  "homepage": "https://tukee.dev/tools/release-diff/overview",
+  "repository": { "type": "git", "url": "git+https://github.com/tukee-dev/release-diff.git" },
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "release-diff": "src/cli.mjs" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --check src/app.js && node scripts/build.mjs && node --test tests/*.test.mjs",
+    "sync": "node scripts/sync-agency.mjs"
+  }
+}
