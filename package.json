@@ -1,6 +1,6 @@
 {
   "name": "@tukee/release-diff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Compare access logs before and after a release. Local browser app and Node CLI.",
   "license": "MIT",
